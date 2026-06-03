@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>King Travel – E-Ticket Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=DM+Sans:wght@300;400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+<!-- Firebase SDK -->
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getAnalytics } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics.js";
+  import {
+    getFirestore, collection, addDoc, getDocs, deleteDoc, doc, orderBy, query, serverTimestamp
+  } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyDYkfFp-r5xh7kLoLn4nvytAMCQrngVKQ4",
+    authDomain: "sale-manager-7c911.firebaseapp.com",
+    projectId: "sale-manager-7c911",
+    storageBucket: "sale-manager-7c911.firebasestorage.app",
+    messagingSenderId: "88529999283",
+    appId: "1:88529999283:web:ed56d3df753dc38fb2e7c6",
+    measurementId: "G-5T3ZJ8XDQY"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  getAnalytics(app);
+  const db = getFirestore(app);
+
+  window.saveTicketToFirestore = async function(data) {
+    try {
+      await addDoc(collection(db, "tickets"), { ...data, savedAt: serverTimestamp() });
+      return true;
+    } catch(e) { console.error("Firestore save error:", e); return false; }
+  };
+
+  window.loadTicketsFromFirestore = async function() {
+    try {
+      const q = query(collection(db, "tickets"), orderBy("savedAt", "desc"));
+      const snap = await getDocs(q);
+      return snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    } catch(e) { console.error("Firestore load error:", e); return []; }
+  };
+
+  window.deleteTicketFromFirestore = async function(id) {
+    try {
+      await deleteDoc(doc(db, "tickets", id));
+      return true;
+    } catch(e) { console.error("Firestore delete error:", e); return false; }
+  };
+</script>
+<style>
+  :root {
+    --navy: #1a3a5c;
+    --teal: #1d6a7a;
+    --teal-light: #2a8fa3;
+    --teal-pale: #e8f4f7;
+    --gold: #c9a84c;
+    --white: #ffffff;
+    --gray-50: #f8fafc;
+    --gray-100: #f1f5f9;
+    --gray-200: #e2e8f0;
+    --gray-400: #94a3b8;
+    --gray-600: #475569;
+    --gray-800: #1e293b;
+    --shadow: 0 4px 24px rgba(29,106,122,0.10);
+    --radius: 14px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: linear-gradient(135deg, #0f2942 0%, #1d6a7a 60%, #1a3a5c 100%);
+    min-height: 100vh;
+    padding: 30px 16px 60px;
+    color: var(--gray-800);
+  }
+
+  /* Decorative background dots */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: radial-gradient(circle, rgba(255,255,255,0.04) 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .page-title {
+    text-align: center;
+    color: #fff;
+    font-family: 'Playfair Display', serif;
+    font-size: 1.5rem;
+    letter-spacing: 0.04em;
+    margin-bottom: 6px;
+    text-shadow: 0 2px 12px rgba(0,0,0,0.3);
+    position: relative; z-index: 1;
+  }
+  .page-sub {
+    text-align: center;
+    color: rgba(255,255,255,0.55);
+    font-size: 0.82rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    margin-bottom: 28px;
+    position: relative; z-index: 1;
+  }
+
+  /* Main Card */
+  .card {
+    background: var(--white);
+    border-radius: 22px;
+    max-width: 680px;
+    margin: 0 auto;
+    padding: 0;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.25), 0 2px 8px rgba(29,106,122,0.15);
+    overflow: hidden;
+    position: relative; z-index: 1;
+  }
+
+  /* ── HEADER ── */
+  .card-header {
+    background: linear-gradient(120deg, #f0f8ff 0%, #e0f2f7 60%, #f5fbff 100%);
+    border-bottom: 2px solid #c8e8f2;
+    padding: 20px 24px 18px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  .logo-upload-area {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 180px;
+  }
+
+  .logo-box {
+    width: 58px; height: 58px;
+    border-radius: 12px;
+    border: 2px dashed #7cc4d8;
+    background: #ffffff;
+    box-shadow: 0 2px 10px rgba(29,106,122,0.12);
+    display: flex; align-items: center; justify-content: center;
+    cursor: pointer;
+    overflow: hidden;
+    flex-shrink: 0;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    position: relative;
+  }
+  .logo-box:hover { border-color: var(--gold); box-shadow: 0 4px 16px rgba(201,168,76,0.25); }
+  .logo-box img { width: 100%; height: 100%; object-fit: contain; }
+  .logo-placeholder-icon { font-size: 24px; opacity: 0.5; }
+  #logoInput { display: none; }
+
+  .brand-text { color: var(--navy); }
+  .brand-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.25rem;
+    letter-spacing: 0.02em;
+    line-height: 1;
+    color: var(--navy);
+  }
+  .brand-tagline {
+    font-size: 0.72rem;
+    color: var(--teal);
+    letter-spacing: 0.08em;
+    margin-top: 3px;
+    opacity: 0.75;
+  }
+
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .agent-phone-input {
+    background: #ffffff;
+    border: 1.5px solid #a8d8e8;
+    border-radius: 8px;
+    padding: 7px 12px;
+    color: var(--navy);
+    font-size: 0.82rem;
+    font-family: 'DM Sans', sans-serif;
+    width: 160px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+  .agent-phone-input:focus { border-color: var(--teal-light); }
+  .agent-phone-input::placeholder { color: #94a3b8; }
+
+  .eticket-badge {
+    background: linear-gradient(120deg, var(--navy) 0%, var(--teal) 100%);
+    color: #fff;
+    font-weight: 700;
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    padding: 8px 16px;
+    border-radius: 8px;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(29,106,122,0.3);
+  }
+
+  /* ── BODY ── */
+  .card-body { padding: 22px 24px 0; }
+
+  /* Ref Row */
+  .ref-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--teal-pale);
+    border-radius: 10px;
+    padding: 11px 16px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .ref-row .ref-label {
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--teal);
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    flex-shrink: 0;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .ref-row input {
+    flex: 1;
+    min-width: 100px;
+    border: none;
+    background: transparent;
+    font-size: 0.92rem;
+    font-weight: 600;
+    color: var(--teal);
+    font-family: 'Space Mono', monospace;
+    outline: none;
+  }
+  .ref-row input::placeholder { color: var(--teal-light); opacity: 0.6; }
+
+  /* Section title */
+  .section-title {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--teal);
+    margin-bottom: 14px;
+    display: flex; align-items: center; gap: 7px;
+  }
+  .section-title span { font-size: 1rem; }
+
+  /* Grid */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+  @media(max-width:520px){ .grid-2 { grid-template-columns: 1fr; } }
+
+  .field { display: flex; flex-direction: column; gap: 4px; }
+  .field label {
+    font-size: 0.67rem;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--gray-400);
+  }
+  .field input, .field textarea {
+    border: none;
+    border-bottom: 1.5px solid var(--gray-200);
+    padding: 7px 0 6px;
+    font-size: 0.9rem;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--gray-800);
+    background: transparent;
+    outline: none;
+    transition: border-color 0.2s;
+    width: 100%;
+    resize: none;
+  }
+  .field input:focus, .field textarea:focus { border-color: var(--teal-light); }
+  .field input::placeholder, .field textarea::placeholder { color: var(--gray-400); font-size: 0.85rem; }
+
+  /* Journey field with arrow */
+  .journey-grid { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; gap: 8px; margin-bottom: 14px; }
+  .journey-arrow { color: var(--teal); font-size: 1.1rem; padding-bottom: 8px; text-align: center; }
+
+  /* Divider */
+  .divider { height: 1px; background: var(--gray-100); margin: 4px 0 20px; }
+
+  /* Special request + Booking Date */
+  .bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 20px; }
+  @media(max-width:520px){ .bottom-grid { grid-template-columns: 1fr; } }
+
+  .special-request textarea {
+    height: 72px;
+    line-height: 1.5;
+  }
+
+  /* Amount Row */
+  .amount-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px;
+    background: var(--teal-pale);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin-bottom: 20px;
+  }
+  .amount-row .field label { color: var(--teal); }
+  .amount-row .field input {
+    border-color: rgba(29,106,122,0.25);
+    font-weight: 600;
+    font-size: 1rem;
+    color: var(--navy);
+  }
+
+  /* Footer Band */
+  .card-footer-band {
+    background: linear-gradient(120deg, var(--navy) 0%, var(--teal) 100%);
+    padding: 18px 24px;
+    text-align: center;
+    margin-top: 4px;
+  }
+  .footer-logo-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-bottom: 4px;
+  }
+  .footer-logo-box {
+    width: 34px; height: 34px;
+    border-radius: 8px;
+    border: 1.5px solid rgba(255,255,255,0.25);
+    background: rgba(255,255,255,0.10);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .footer-logo-box img { width: 100%; height: 100%; object-fit: contain; }
+  .footer-logo-placeholder { font-size: 16px; opacity: 0.5; }
+  .footer-brand-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 1.05rem;
+    color: #fff;
+    letter-spacing: 0.03em;
+  }
+  .footer-sub {
+    font-size: 0.67rem;
+    letter-spacing: 0.18em;
+    color: rgba(255,255,255,0.55);
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .footer-thanks {
+    font-size: 0.8rem;
+    color: rgba(255,255,255,0.7);
+    margin-bottom: 12px;
+    font-style: italic;
+  }
+  .footer-contacts {
+    display: flex;
+    justify-content: center;
+    gap: 24px;
+    font-size: 0.8rem;
+    color: rgba(255,255,255,0.75);
+    flex-wrap: wrap;
+  }
+  .footer-contacts a {
+    color: rgba(255,255,255,0.75);
+    text-decoration: none;
+    display: flex; align-items: center; gap: 5px;
+  }
+  .footer-contacts a:hover { color: var(--gold); }
+  .footer-icon { font-size: 0.95rem; }
+
+  /* Download Button */
+  .dl-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 9px;
+    width: calc(100% - 48px);
+    margin: 18px 24px 24px;
+    padding: 15px;
+    background: linear-gradient(90deg, var(--navy) 0%, var(--teal) 100%);
+    color: #fff;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.95rem;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: opacity 0.2s, transform 0.15s;
+    box-shadow: 0 4px 18px rgba(29,106,122,0.35);
+  }
+  .dl-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+  .dl-btn:active { transform: translateY(0); }
+  .dl-btn svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* ── DATETIME PICKER STYLING ── */
+  .datetime-wrap {
+    position: relative;
+  }
+  .datetime-wrap input[type="datetime-local"],
+  .datetime-wrap input[type="date"] {
+    border: none;
+    border-bottom: 1.5px solid var(--gray-200);
+    padding: 7px 28px 6px 0;
+    font-size: 0.88rem;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--gray-800);
+    background: transparent;
+    outline: none;
+    width: 100%;
+    cursor: pointer;
+    transition: border-color 0.2s;
+    -webkit-appearance: none;
+  }
+  .datetime-wrap input[type="datetime-local"]:focus,
+  .datetime-wrap input[type="date"]:focus { border-color: var(--teal-light); }
+  .datetime-wrap input::-webkit-calendar-picker-indicator {
+    opacity: 0;
+    position: absolute;
+    right: 0; top: 0;
+    width: 100%; height: 100%;
+    cursor: pointer;
+  }
+  .datetime-icon {
+    position: absolute;
+    right: 2px; top: 50%;
+    transform: translateY(-50%);
+    font-size: 1rem;
+    pointer-events: none;
+    color: var(--teal);
+    opacity: 0.7;
+  }
+
+  /* ── NOTICE BOX ── */
+  .notice-box {
+    border: 1.5px solid #f0c040;
+    border-radius: 12px;
+    background: #fffdf0;
+    padding: 14px 16px;
+    margin-bottom: 20px;
+  }
+  .notice-header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+    flex-wrap: wrap;
+  }
+  .notice-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #b07d00;
+    display: flex; align-items: center; gap: 5px;
+    white-space: nowrap;
+  }
+  .notice-operator-tag {
+    background: #fff3cc;
+    border: 1px solid #f0c040;
+    border-radius: 6px;
+    padding: 3px 10px;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #92600a;
+    font-family: 'DM Sans', sans-serif;
+    min-width: 80px;
+  }
+  .notice-box textarea {
+    width: 100%;
+    border: 1px solid #f0d878;
+    border-radius: 8px;
+    background: #fff;
+    padding: 9px 12px;
+    font-size: 0.88rem;
+    font-family: 'DM Sans', sans-serif;
+    color: var(--gray-800);
+    resize: vertical;
+    min-height: 80px;
+    outline: none;
+    transition: border-color 0.2s;
+    line-height: 1.6;
+  }
+  .notice-box textarea:focus { border-color: #c9a84c; }
+  .notice-box textarea::placeholder { color: #bfaa6a; font-size: 0.83rem; }
+
+  /* PDF notice */
+  .pdf-notice-box {
+    border: 1.5px solid #f0c040;
+    border-radius: 10px;
+    background: #fffdf0;
+    padding: 12px 16px;
+    margin-bottom: 16px;
+  }
+  .pdf-notice-header {
+    display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;
+  }
+  .pdf-notice-label {
+    font-size: 9px; font-weight: 700; letter-spacing: 0.14em;
+    text-transform: uppercase; color: #b07d00;
+  }
+  .pdf-notice-operator {
+    background: #fff3cc; border: 1px solid #f0c040; border-radius: 5px;
+    padding: 2px 8px; font-size: 10px; font-weight: 600; color: #92600a;
+  }
+  .pdf-notice-text {
+    font-size: 11px; color: #475569; line-height: 1.6; white-space: pre-wrap;
+  }
+
+  /* ── PDF TEMPLATE (hidden) ── */
+  #pdfTemplate {
+    position: fixed;
+    left: -9999px; top: 0;
+    width: 794px;          /* A4 at 96dpi */
+    background: #fff;
+    font-family: 'DM Sans', sans-serif;
+    color: #1e293b;
+    z-index: -1;
+  }
+
+  .pdf-header {
+    background: linear-gradient(120deg, #e8f4fb 0%, #d4edf7 60%, #eef8fd 100%);
+    border-bottom: 2px solid #b8dcea;
+    padding: 22px 32px 18px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .pdf-logo-wrap {
+    width: 60px; height: 60px;
+    border-radius: 12px;
+    background: #ffffff;
+    border: 2px dashed #7cc4d8;
+    box-shadow: 0 2px 8px rgba(29,106,122,0.12);
+    display: flex; align-items: center; justify-content: center;
+    overflow: hidden; flex-shrink: 0;
+  }
+  .pdf-logo-wrap img { width: 100%; height: 100%; object-fit: contain; }
+  .pdf-logo-icon { font-size: 26px; color: #94a3b8; }
+  .pdf-brand { flex: 1; }
+  .pdf-brand-name {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px;
+    color: #1a3a5c;
+    letter-spacing: 0.02em;
+    line-height: 1;
+  }
+  .pdf-brand-tag {
+    font-size: 11px;
+    color: #1d6a7a;
+    letter-spacing: 0.1em;
+    margin-top: 4px;
+    opacity: 0.75;
+  }
+  .pdf-badge {
+    background: linear-gradient(120deg, #1a3a5c 0%, #1d6a7a 100%);
+    color: #fff;
+    font-weight: 700;
+    font-size: 11px;
+    letter-spacing: 0.14em;
+    padding: 8px 16px;
+    border-radius: 8px;
+  }
+  .pdf-ref-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: #e8f4f7;
+    padding: 12px 32px;
+    font-size: 13px;
+  }
+  .pdf-ref-label { font-weight: 700; color: #1d6a7a; letter-spacing: 0.1em; text-transform: uppercase; }
+  .pdf-ref-val { font-family: 'Space Mono', monospace; font-weight: 700; color: #1d6a7a; }
+  .pdf-hotline { color: #475569; }
+  .pdf-hotline-val { color: #1d6a7a; font-weight: 600; }
+
+  .pdf-body { padding: 18px 32px 0; }
+  .pdf-section-title {
+    font-size: 10px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: #1d6a7a;
+    margin-bottom: 12px;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .pdf-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; margin-bottom: 14px; }
+  .pdf-field { margin-bottom: 12px; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; }
+  .pdf-field-label { font-size: 9px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: #94a3b8; margin-bottom: 3px; }
+  .pdf-field-val { font-size: 13px; color: #1e293b; font-weight: 500; min-height: 18px; }
+  .pdf-journey-row { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; }
+  .pdf-arrow { color: #1d6a7a; font-size: 14px; }
+
+  .pdf-divider { height: 1px; background: #f1f5f9; margin: 4px 0 14px; }
+
+  .pdf-bottom-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 32px; margin-bottom: 14px; }
+  .pdf-special-val { font-size: 12px; color: #475569; min-height: 36px; line-height: 1.5; }
+
+  .pdf-amount-row {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 32px;
+    background: #e8f4f7; border-radius: 10px;
+    padding: 14px 20px; margin-bottom: 18px;
+  }
+  .pdf-amount-val { font-size: 16px; font-weight: 700; color: #1a3a5c; }
+
+  .pdf-footer {
+    background: linear-gradient(120deg, #1a3a5c 0%, #1d6a7a 100%);
+    padding: 18px 32px;
+    text-align: center;
+  }
+  .pdf-footer-logo-row { display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 4px; }
+  .pdf-footer-logo-wrap {
+    width: 34px; height: 34px;
+    border-radius: 8px;
+    background: rgba(255,255,255,0.12);
+    display: flex; align-items: center; justify-content: center; overflow: hidden;
+  }
+  .pdf-footer-logo-wrap img { width: 100%; height: 100%; object-fit: contain; }
+  .pdf-footer-logo-icon { font-size: 16px; color: rgba(255,255,255,0.4); }
+  .pdf-footer-name { font-family: 'Playfair Display', serif; font-size: 16px; color: #fff; }
+  .pdf-footer-sub { font-size: 9px; letter-spacing: 0.2em; color: rgba(255,255,255,0.55); text-transform: uppercase; margin-bottom: 5px; }
+  .pdf-footer-thanks { font-size: 11px; color: rgba(255,255,255,0.7); font-style: italic; margin-bottom: 12px; }
+  .pdf-footer-contacts { display: flex; justify-content: center; gap: 28px; font-size: 11px; color: rgba(255,255,255,0.75); }
+  .pdf-footer-contacts span { display: flex; align-items: center; gap: 5px; }
+
+  /* ── HISTORY BUTTON ── */
+  .hist-open-btn {
+    background: rgba(255,255,255,0.15);
+    border: 1.5px solid rgba(255,255,255,0.35);
+    color: #fff;
+    font-family: 'DM Sans', sans-serif;
+    font-size: 0.85rem;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    padding: 9px 22px;
+    border-radius: 30px;
+    cursor: pointer;
+    transition: background 0.2s, border-color 0.2s;
+    backdrop-filter: blur(6px);
+  }
+  .hist-open-btn:hover { background: rgba(255,255,255,0.25); border-color: rgba(255,255,255,0.6); }
+
+  /* ── HISTORY MODAL ── */
+  .hist-overlay {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(10,28,50,0.72);
+    z-index: 9999;
+    align-items: flex-start;
+    justify-content: center;
+    padding: 28px 12px 40px;
+    overflow-y: auto;
+    backdrop-filter: blur(4px);
+  }
+  .hist-overlay.open { display: flex; }
+  .hist-modal {
+    background: #fff;
+    border-radius: 20px;
+    width: 100%;
+    max-width: 720px;
+    box-shadow: 0 24px 64px rgba(0,0,0,0.35);
+    overflow: hidden;
+    animation: histSlideIn 0.22s ease;
+  }
+  @keyframes histSlideIn { from { opacity:0; transform:translateY(-18px); } to { opacity:1; transform:translateY(0); } }
+  .hist-header {
+    background: linear-gradient(120deg, var(--navy) 0%, var(--teal) 100%);
+    padding: 18px 24px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  .hist-header-title {
+    color: #fff;
+    font-family: 'Playfair Display', serif;
+    font-size: 1.1rem;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .hist-close-btn {
+    background: rgba(255,255,255,0.15);
+    border: none; color: #fff;
+    width: 32px; height: 32px;
+    border-radius: 50%;
+    font-size: 1.1rem;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: background 0.2s;
+  }
+  .hist-close-btn:hover { background: rgba(255,255,255,0.3); }
+  .hist-body { padding: 20px; }
+  .hist-loading {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--teal);
+    font-size: 0.9rem;
+  }
+  .hist-empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: var(--gray-400);
+    font-size: 0.9rem;
+  }
+  .hist-table-wrap { overflow-x: auto; }
+  .hist-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+  }
+  .hist-table th {
+    background: var(--teal-pale);
+    color: var(--teal);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    font-size: 0.68rem;
+    padding: 10px 12px;
+    text-align: left;
+    white-space: nowrap;
+  }
+  .hist-table td {
+    padding: 11px 12px;
+    border-bottom: 1px solid var(--gray-100);
+    color: var(--gray-800);
+    vertical-align: top;
+  }
+  .hist-table tr:last-child td { border-bottom: none; }
+  .hist-table tr:hover td { background: var(--gray-50); }
+  .hist-ref-tag {
+    display: inline-block;
+    background: var(--teal-pale);
+    color: var(--teal);
+    font-family: 'Space Mono', monospace;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 6px;
+  }
+  .hist-amount {
+    font-weight: 700;
+    color: var(--navy);
+  }
+  .hist-footer {
+    padding: 14px 20px;
+    background: var(--gray-50);
+    border-top: 1px solid var(--gray-100);
+    font-size: 0.78rem;
+    color: var(--gray-400);
+    text-align: right;
+  }
+
+
+  .hist-del-btn {
+    background: none;
+    border: 1.5px solid #fca5a5;
+    color: #ef4444;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 0.75rem;
+    cursor: pointer;
+    font-family: 'DM Sans', sans-serif;
+    font-weight: 600;
+    transition: background 0.15s, color 0.15s;
+    white-space: nowrap;
+  }
+  .hist-del-btn:hover { background: #ef4444; color: #fff; border-color: #ef4444; }
+  .hist-del-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+
+  /* Ref No From */
+  .ref-from-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    background: #fff8ec;
+    border: 1.5px solid #f0d878;
+    border-radius: 10px;
+    padding: 9px 16px;
+    margin-bottom: 8px;
+  }
+  .ref-from-label {
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.10em;
+    text-transform: uppercase;
+    color: #b07d00;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  .ref-from-input {
+    flex: 1;
+    border: none;
+    background: transparent;
+    font-size: 0.88rem;
+    font-weight: 600;
+    color: #92600a;
+    font-family: 'DM Sans', sans-serif;
+    outline: none;
+  }
+  .ref-from-input::placeholder { color: #c9a84c; opacity: 0.7; font-weight: 400; }
+
+</style>
+</head>
+<body>
+
+<p class="page-title">🚌 E-Ticket Generator</p>
+<p class="page-sub">King Travel · Authorized Ticketing</p>
+<div style="text-align:center;margin-bottom:18px;position:relative;z-index:1">
+  <button class="hist-open-btn" onclick="openHistory()">
+    <svg viewBox="0 0 24 24" style="width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;vertical-align:middle;margin-right:6px"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+    Ticket History
+  </button>
+</div>
+
+<!-- ═══════════════ MAIN FORM CARD ═══════════════ -->
+<div class="card">
+
+  <!-- HEADER -->
+  <div class="card-header">
+    <div class="logo-upload-area">
+      <div class="logo-box" onclick="document.getElementById('logoInput').click()" title="Upload Logo">
+        <img id="logoPreview" src="" alt="" style="display:none"/>
+        <span class="logo-placeholder-icon" id="logoPlaceholderIcon">🚌</span>
+      </div>
+      <input type="file" id="logoInput" accept="image/*" onchange="handleLogo(event)"/>
+      <div class="brand-text">
+        <div class="brand-name">King Travel</div>
+        <div class="brand-tagline">Travel & Ticket Services</div>
+      </div>
+    </div>
+    <div class="header-right">
+      <input class="agent-phone-input" type="text" id="agentPhone" placeholder="Agent Hotline" value="09446627892"/>
+      <div class="eticket-badge">✈ E-TICKET</div>
+    </div>
+  </div>
+
+  <!-- BODY -->
+  <div class="card-body">
+
+    <!-- REF NO FROM -->
+    <div class="ref-from-row">
+      <span class="ref-from-label">📋 REF NO FROM</span>
+      <input type="text" id="refNoFrom" class="ref-from-input" placeholder="Agent name / Company name"/>
+    </div>
+
+    <!-- REF NO -->
+    <div class="ref-row">
+      <span class="ref-label"><span>#</span> REF NO:</span>
+      <input type="text" id="refNo" placeholder="#KT-100239"/>
+      <span style="color:#94a3b8;font-size:0.8rem;margin-left:auto;white-space:nowrap">Agent Hotline: <span id="refHotlineDisplay" style="color:#1d6a7a;font-weight:600">09446627892</span></span>
+    </div>
+
+    <!-- TRIP INFO -->
+    <div class="section-title"><span>🗺️</span> Trip Information</div>
+
+    <div class="grid-2">
+      <div class="field">
+        <label>Bus Operator</label>
+        <input type="text" id="busOperator" placeholder="e.g. Elite, JJ Express"/>
+      </div>
+      <div class="field">
+        <label>Departure Date & Time</label>
+        <div class="datetime-wrap">
+          <input type="datetime-local" id="departureTime"/>
+          <span class="datetime-icon">📅</span>
+        </div>
+      </div>
+      <div class="field">
+        <label>Bus Type</label>
+        <input type="text" id="busType" placeholder="e.g. 2+1 VIP High-Class"/>
+      </div>
+      <div class="field">
+        <label>Arrival Date & Time</label>
+        <div class="datetime-wrap">
+          <input type="datetime-local" id="arrivalTime"/>
+          <span class="datetime-icon">📅</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- JOURNEY -->
+    <div style="margin-bottom:14px">
+      <div class="field" style="margin-bottom:4px"><label>Journey (From – To)</label></div>
+      <div class="journey-grid">
+        <div class="field">
+          <input type="text" id="journeyFrom" placeholder="From"/>
+        </div>
+        <div class="journey-arrow">→</div>
+        <div class="field">
+          <input type="text" id="journeyTo" placeholder="To"/>
+        </div>
+      </div>
+    </div>
+
+    <div class="field" style="margin-bottom:20px">
+      <label>Route / Highway</label>
+      <input type="text" id="route" placeholder="e.g. Yangon-Mandalay Expressway"/>
+    </div>
+
+    <div class="divider"></div>
+
+    <!-- PASSENGER + SPECIAL REQUEST -->
+    <div class="grid-2" style="margin-bottom:14px">
+      <div>
+        <div class="section-title" style="margin-bottom:14px"><span>👤</span> Passenger Details</div>
+        <div class="field" style="margin-bottom:12px">
+          <label>Traveller Name</label>
+          <input type="text" id="travellerName" placeholder="Full Name"/>
+        </div>
+        <div class="field" style="margin-bottom:12px">
+          <label>Seat No(s)</label>
+          <input type="text" id="seatNo" placeholder="e.g. A1, A2"/>
+        </div>
+        <div class="field" style="margin-bottom:12px">
+          <label>Phone Number</label>
+          <input type="text" id="phone" placeholder="09xxxxxxxx"/>
+        </div>
+        <div class="field" style="margin-bottom:12px">
+          <label>Booking Date</label>
+          <div class="datetime-wrap">
+            <input type="date" id="bookingDate"/>
+            <span class="datetime-icon">📅</span>
+          </div>
+        </div>
+      </div>
+      <div>
+        <div class="section-title" style="margin-bottom:14px"><span>✏️</span> Special Request</div>
+        <div class="field special-request" style="margin-bottom:12px">
+          <label>Request to Bus Operator</label>
+          <textarea id="specialRequest" placeholder="e.g. Prefer window seat, need extra blanket..."></textarea>
+        </div>
+        <div class="field" style="margin-bottom:12px">
+          <label>Bus Operator Phone</label>
+          <input type="text" id="busOperatorPhone" placeholder="09 xxx xxx xxx"/>
+        </div>
+      </div>
+    </div>
+
+    <!-- AMOUNT -->
+    <div class="amount-row">
+      <div class="field">
+        <label>Number of Seats</label>
+        <input type="text" id="numSeats" placeholder="e.g. 2"/>
+      </div>
+      <div class="field">
+        <label>Total Amount</label>
+        <input type="text" id="totalAmount" placeholder="e.g. 60,000 MMK"/>
+      </div>
+    </div>
+
+    <!-- NOTICE BOX -->
+    <div class="notice-box">
+      <div class="notice-header">
+        <span class="notice-label">⚠️ Notice by</span>
+        <span class="notice-operator-tag" id="noticeOperatorTag">Bus Operator</span>
+      </div>
+      <textarea id="noticeText" placeholder="ဉပမာ — ခရီးသွားထောက်ခံစာ မိတ္တူတစ်စောင် ယူလာပါ။ မှတ်ပုံတင် မိတ္တူ ပါရပါမည်။ ကားပေါ်တက်ချိန် ၁၅ မိနစ် ကြိုရောက်ပါ။"></textarea>
+    </div>
+
+  </div><!-- /card-body -->
+
+  <!-- FOOTER BAND -->
+  <div class="card-footer-band">
+    <div class="footer-logo-row">
+      <div class="footer-logo-box">
+        <img id="footerLogoPreview" src="" alt="" style="display:none"/>
+        <span class="footer-logo-placeholder" id="footerLogoPlaceholder">🚌</span>
+      </div>
+      <span class="footer-brand-name">KING TRAVEL</span>
+    </div>
+    <div class="footer-sub">Authorized Ticketing Voucher</div>
+    <div class="footer-thanks">Thank you for choosing King Travel. Have a safe journey!</div>
+    <div class="footer-contacts">
+      <a href="tel:09446627892"><span class="footer-icon">📞</span> 09446627892</a>
+      <a href="mailto:kingtravel093@gmail.com"><span class="footer-icon">✉️</span> kingtravel093@gmail.com</a>
+    </div>
+  </div>
+
+  <!-- DOWNLOAD BUTTON -->
+  <button class="dl-btn" onclick="downloadPDF()">
+    <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+    Download PDF (E-Ticket)
+  </button>
+
+</div><!-- /card -->
+
+
+<!-- ═══════════════ HIDDEN PDF TEMPLATE ═══════════════ -->
+<div id="pdfTemplate">
+
+  <div class="pdf-header">
+    <div class="pdf-logo-wrap" id="pdfLogoWrap">
+      <img id="pdfLogoImg" src="" alt="" style="display:none;width:100%;height:100%;object-fit:contain"/>
+      <span class="pdf-logo-icon" id="pdfLogoIcon">🚌</span>
+    </div>
+    <div class="pdf-brand">
+      <div class="pdf-brand-name">KING TRAVEL</div>
+      <div class="pdf-brand-tag">Travel & Tickets Service</div>
+    </div>
+    <div class="pdf-badge">✈ E-TICKET</div>
+  </div>
+
+  <div class="pdf-ref-row">
+    <span style="display:flex;flex-direction:column;gap:2px">
+      <span id="pdf-refNoFrom-wrap" style="display:none;font-size:10px;font-weight:700;letter-spacing:0.08em;color:#b07d00">📋 REF FROM: <span id="pdf-refNoFrom" style="color:#92600a"></span></span>
+      <span><span class="pdf-ref-label"># REF NO: </span><span class="pdf-ref-val" id="pdf-refNo">#KT-100239</span></span>
+    </span>
+    <span class="pdf-hotline">Agent Hotline: <span class="pdf-hotline-val" id="pdf-agentPhone">09446627892</span></span>
+  </div>
+
+  <div class="pdf-body">
+
+    <div class="pdf-section-title">🗺️ Trip Information</div>
+    <div class="pdf-grid2">
+      <div>
+        <div class="pdf-field"><div class="pdf-field-label">Bus Operator</div><div class="pdf-field-val" id="pdf-busOperator"></div></div>
+        <div class="pdf-field"><div class="pdf-field-label">Bus Type</div><div class="pdf-field-val" id="pdf-busType"></div></div>
+        <div class="pdf-field"><div class="pdf-field-label">Journey (From – To)</div><div class="pdf-field-val pdf-journey-row"><span id="pdf-from"></span><span class="pdf-arrow">→</span><span id="pdf-to"></span></div></div>
+        <div class="pdf-field"><div class="pdf-field-label">Route / Highway</div><div class="pdf-field-val" id="pdf-route"></div></div>
+      </div>
+      <div>
+        <div class="pdf-field"><div class="pdf-field-label">Departure Date & Time</div><div class="pdf-field-val" id="pdf-departure"></div></div>
+        <div class="pdf-field"><div class="pdf-field-label">Arrival Date & Time</div><div class="pdf-field-val" id="pdf-arrival"></div></div>
+        <div class="pdf-field"><div class="pdf-field-label">Booking Date</div><div class="pdf-field-val" id="pdf-bookingDate"></div></div>
+        <div class="pdf-field"><div class="pdf-field-label">Bus Operator Phone</div><div class="pdf-field-val" id="pdf-busOpPhone"></div></div>
+      </div>
+    </div>
+
+    <div class="pdf-divider"></div>
+
+    <div class="pdf-bottom-grid">
+      <div>
+        <div class="pdf-section-title">👤 Passenger Details</div>
+        <div class="pdf-field"><div class="pdf-field-label">Traveller Name</div><div class="pdf-field-val" id="pdf-travellerName"></div></div>
+        <div class="pdf-field"><div class="pdf-field-label">Seat No(s)</div><div class="pdf-field-val" id="pdf-seatNo"></div></div>
+        <div class="pdf-field"><div class="pdf-field-label">Phone Number</div><div class="pdf-field-val" id="pdf-phone"></div></div>
+      </div>
+      <div>
+        <div class="pdf-section-title">✏️ Special Request</div>
+        <div class="pdf-field"><div class="pdf-field-label">Request to Bus Operator</div><div class="pdf-field-val pdf-special-val" id="pdf-special"></div></div>
+      </div>
+    </div>
+
+    <div class="pdf-amount-row">
+      <div class="pdf-field" style="border:none;padding:0;margin:0">
+        <div class="pdf-field-label">Number of Seats</div>
+        <div class="pdf-amount-val" id="pdf-numSeats"></div>
+      </div>
+      <div class="pdf-field" style="border:none;padding:0;margin:0">
+        <div class="pdf-field-label">Total Amount</div>
+        <div class="pdf-amount-val" id="pdf-totalAmount"></div>
+      </div>
+    </div>
+
+    <!-- NOTICE -->
+    <div class="pdf-notice-box" id="pdf-notice-wrap">
+      <div class="pdf-notice-header">
+        <span class="pdf-notice-label">⚠️ NOTICE BY</span>
+        <span class="pdf-notice-operator" id="pdf-noticeOperator"></span>
+      </div>
+      <div class="pdf-notice-text" id="pdf-noticeText"></div>
+    </div>
+
+  </div><!-- /pdf-body -->
+
+  <div class="pdf-footer">
+    <div class="pdf-footer-logo-row">
+      <div class="pdf-footer-logo-wrap" id="pdfFooterLogoWrap">
+        <img id="pdfFooterLogoImg" src="" alt="" style="display:none;width:100%;height:100%;object-fit:contain"/>
+        <span class="pdf-footer-logo-icon" id="pdfFooterLogoIcon">🚌</span>
+      </div>
+      <span class="pdf-footer-name">KING TRAVEL</span>
+    </div>
+    <div class="pdf-footer-sub">Authorized Ticketing Voucher</div>
+    <div class="pdf-footer-thanks">Thank you for choosing King Travel. Have a safe journey!</div>
+    <div class="pdf-footer-contacts">
+      <span>📞 09446627892</span>
+      <span>✉️ kingtravel093@gmail.com</span>
+    </div>
+  </div>
+
+</div><!-- /pdfTemplate -->
+
+
+<script>
+  // ── Sync hotline display ──
+  document.getElementById('agentPhone').addEventListener('input', function(){
+    document.getElementById('refHotlineDisplay').textContent = this.value;
+  });
+
+  // ── Sync bus operator name → notice tag ──
+  document.getElementById('busOperator').addEventListener('input', function(){
+    const tag = document.getElementById('noticeOperatorTag');
+    tag.textContent = this.value.trim() || 'Bus Operator';
+  });
+
+  // ── Logo handler ──
+  let logoDataURL = '';
+  function handleLogo(e){
+    const file = e.target.files[0];
+    if(!file) return;
+    const reader = new FileReader();
+    reader.onload = function(ev){
+      logoDataURL = ev.target.result;
+      // Form header
+      const prev = document.getElementById('logoPreview');
+      prev.src = logoDataURL; prev.style.display = 'block';
+      document.getElementById('logoPlaceholderIcon').style.display = 'none';
+      // Form footer
+      const fPrev = document.getElementById('footerLogoPreview');
+      fPrev.src = logoDataURL; fPrev.style.display = 'block';
+      document.getElementById('footerLogoPlaceholder').style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  // ── Format datetime for display ──
+  function fmtDateTime(val){
+    if(!val) return '—';
+    const d = new Date(val);
+    if(isNaN(d)) return val;
+    const days = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+    const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+    let h = d.getHours(), m = d.getMinutes();
+    const ampm = h >= 12 ? 'PM' : 'AM';
+    h = h % 12 || 12;
+    const mm = m < 10 ? '0'+m : m;
+    return `${h}:${mm} ${ampm}  (${d.getDate()}.${d.getMonth()+1}.${d.getFullYear()})`;
+  }
+  function fmtDate(val){
+    if(!val) return '—';
+    const d = new Date(val+'T00:00:00');
+    if(isNaN(d)) return val;
+    return `${d.getDate().toString().padStart(2,'0')}.${(d.getMonth()+1).toString().padStart(2,'0')}.${d.getFullYear()}`;
+  }
+  function populatePDF(){
+    const g = id => document.getElementById(id).value;
+    const s = (id, val) => { const el = document.getElementById(id); if(el) el.textContent = val || '—'; };
+
+    s('pdf-refNo', g('refNo') || '#KT-000000');
+    const refFrom = g('refNoFrom');
+    const refFromWrap = document.getElementById('pdf-refNoFrom-wrap');
+    if(refFrom.trim()) {
+      s('pdf-refNoFrom', refFrom);
+      refFromWrap.style.display = 'inline';
+    } else {
+      refFromWrap.style.display = 'none';
+    }
+    s('pdf-agentPhone', g('agentPhone') || '09446627892');
+    s('pdf-busOperator', g('busOperator'));
+    s('pdf-busType', g('busType'));
+    s('pdf-from', g('journeyFrom'));
+    s('pdf-to', g('journeyTo'));
+    s('pdf-route', g('route'));
+    s('pdf-departure', fmtDateTime(g('departureTime')));
+    s('pdf-arrival',   fmtDateTime(g('arrivalTime')));
+    s('pdf-bookingDate', fmtDate(g('bookingDate')));
+    s('pdf-busOpPhone', g('busOperatorPhone'));
+    s('pdf-travellerName', g('travellerName'));
+    s('pdf-seatNo', g('seatNo'));
+    s('pdf-phone', g('phone'));
+    s('pdf-special', g('specialRequest') || '—');
+    s('pdf-numSeats', g('numSeats'));
+    s('pdf-totalAmount', g('totalAmount'));
+
+    // Notice
+    const noticeText = g('noticeText');
+    const noticeWrap = document.getElementById('pdf-notice-wrap');
+    if(noticeText.trim()){
+      s('pdf-noticeOperator', g('busOperator') || 'Bus Operator');
+      const ntEl = document.getElementById('pdf-noticeText');
+      if(ntEl) ntEl.textContent = noticeText;
+      noticeWrap.style.display = 'block';
+    } else {
+      noticeWrap.style.display = 'none';
+    }
+
+    // Logo in PDF header
+    const pdfLogoImg = document.getElementById('pdfLogoImg');
+    const pdfLogoIcon = document.getElementById('pdfLogoIcon');
+    if(logoDataURL){
+      pdfLogoImg.src = logoDataURL; pdfLogoImg.style.display = 'block';
+      pdfLogoIcon.style.display = 'none';
+    } else {
+      pdfLogoImg.style.display = 'none';
+      pdfLogoIcon.style.display = 'block';
+    }
+    // Logo in PDF footer
+    const pdfFLogoImg = document.getElementById('pdfFooterLogoImg');
+    const pdfFLogoIcon = document.getElementById('pdfFooterLogoIcon');
+    if(logoDataURL){
+      pdfFLogoImg.src = logoDataURL; pdfFLogoImg.style.display = 'block';
+      pdfFLogoIcon.style.display = 'none';
+    } else {
+      pdfFLogoImg.style.display = 'none';
+      pdfFLogoIcon.style.display = 'block';
+    }
+  }
+
+  async function downloadPDF(){
+    // Auto-save to Firestore
+    if(typeof window.saveTicketToFirestore === 'function') {
+      const g = id => document.getElementById(id).value;
+      await window.saveTicketToFirestore({
+        refNo: g('refNo'),
+        refNoFrom: g('refNoFrom'),
+        busOperator: g('busOperator'),
+        busType: g('busType'),
+        journeyFrom: g('journeyFrom'),
+        journeyTo: g('journeyTo'),
+        route: g('route'),
+        departureTime: g('departureTime'),
+        arrivalTime: g('arrivalTime'),
+        bookingDate: g('bookingDate'),
+        busOperatorPhone: g('busOperatorPhone'),
+        travellerName: g('travellerName'),
+        seatNo: g('seatNo'),
+        phone: g('phone'),
+        numSeats: g('numSeats'),
+        totalAmount: g('totalAmount'),
+        agentPhone: g('agentPhone'),
+      });
+    }
+    const btn = document.querySelector('.dl-btn');
+    btn.textContent = '⏳ Generating PDF...';
+    btn.disabled = true;
+
+    populatePDF();
+
+    const el = document.getElementById('pdfTemplate');
+    // Temporarily make visible for rendering
+    el.style.left = '0';
+    el.style.top = '0';
+    el.style.zIndex = '9999';
+
+    await new Promise(r => setTimeout(r, 200));
+
+    try {
+      const canvas = await html2canvas(el, {
+        scale: 2,
+        useCORS: true,
+        allowTaint: true,
+        backgroundColor: '#ffffff',
+        logging: false,
+        width: 794,
+        windowWidth: 794
+      });
+
+      const { jsPDF } = window.jspdf;
+      // A4: 210 x 297 mm
+      const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      const pageW = 210;
+      const pageH = 297;
+
+      const imgW = canvas.width;
+      const imgH = canvas.height;
+      // scale to fit page width
+      const ratio = pageW / (imgW / 2);   // canvas is @2x
+      const scaledH = (imgH / 2) * ratio;
+
+      // If content fits in one page
+      if(scaledH <= pageH){
+        pdf.addImage(canvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, pageW, scaledH);
+      } else {
+        // Multi-page support: slice canvas row by row
+        const sliceHeight = Math.floor((pageH / ratio) * 2); // pixels per page
+        let y = 0;
+        let page = 0;
+        while(y < imgH){
+          const sliceCanvas = document.createElement('canvas');
+          sliceCanvas.width = imgW;
+          sliceCanvas.height = Math.min(sliceHeight, imgH - y);
+          const ctx = sliceCanvas.getContext('2d');
+          ctx.drawImage(canvas, 0, y, imgW, sliceCanvas.height, 0, 0, imgW, sliceCanvas.height);
+          if(page > 0) pdf.addPage();
+          const sliceScaledH = (sliceCanvas.height / 2) * ratio;
+          pdf.addImage(sliceCanvas.toDataURL('image/jpeg', 0.95), 'JPEG', 0, 0, pageW, sliceScaledH);
+          y += sliceHeight;
+          page++;
+        }
+      }
+
+      const refNo = document.getElementById('refNo').value || 'KT-Ticket';
+      pdf.save(`${refNo.replace(/[^a-zA-Z0-9-]/g,'')}_ETicket.pdf`);
+
+    } catch(err){
+      console.error(err);
+      alert('PDF generation failed. Please try again.');
+    }
+
+    // Hide template again
+    el.style.left = '-9999px';
+    el.style.zIndex = '-1';
+
+    btn.innerHTML = `<svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg> Download PDF (E-Ticket)`;
+    btn.disabled = false;
+  }
+
+  // ── HISTORY FUNCTIONS ──
+  function openHistory() {
+    const overlay = document.getElementById('histOverlay');
+    overlay.classList.add('open');
+    loadHistory();
+  }
+  function closeHistory() {
+    document.getElementById('histOverlay').classList.remove('open');
+  }
+  function closeHistoryOutside(e) {
+    if(e.target === document.getElementById('histOverlay')) closeHistory();
+  }
+  async function loadHistory() {
+    document.getElementById('histLoading').style.display = 'block';
+    document.getElementById('histEmpty').style.display = 'none';
+    document.getElementById('histTableWrap').style.display = 'none';
+
+    if(typeof window.loadTicketsFromFirestore !== 'function') {
+      document.getElementById('histLoading').textContent = '⚠️ Firebase not loaded yet. Please wait and try again.';
+      return;
+    }
+    const tickets = await window.loadTicketsFromFirestore();
+    document.getElementById('histLoading').style.display = 'none';
+
+    if(!tickets || tickets.length === 0) {
+      document.getElementById('histEmpty').style.display = 'block';
+      document.getElementById('histCount').textContent = '0 tickets';
+      return;
+    }
+
+    const tbody = document.getElementById('histTbody');
+    tbody.innerHTML = '';
+    tickets.forEach((t, i) => {
+      const savedAt = t.savedAt ? (t.savedAt.toDate ? t.savedAt.toDate().toLocaleString('en-GB') : t.savedAt) : '—';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td style="color:var(--gray-400)">${i+1}</td>
+        <td><span class="hist-ref-tag">${t.refNo || '—'}</span></td>
+        <td style="color:#92600a;font-size:0.8rem">${t.refNoFrom || '—'}</td>
+        <td style="white-space:nowrap">${savedAt}</td>
+        <td>${t.travellerName || '—'}</td>
+        <td>${t.phone || '—'}</td>
+        <td style="white-space:nowrap">${t.departureTime ? t.departureTime.replace('T',' ') : '—'}</td>
+        <td class="hist-amount">${t.totalAmount || '—'}</td>
+        <td><button class="hist-del-btn" onclick="deleteTicket('${t.id}', this)">🗑 Delete</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+    document.getElementById('histTableWrap').style.display = 'block';
+    document.getElementById('histCount').textContent = `${tickets.length} ticket${tickets.length > 1 ? 's' : ''} saved`;
+  }
+
+
+  async function deleteTicket(id, btn) {
+    if(!confirm('ဒီ ticket ကို ဖျက်မှာ သေချာပါသလား?')) return;
+    btn.disabled = true;
+    btn.textContent = '⏳...';
+    if(typeof window.deleteTicketFromFirestore !== 'function') {
+      alert('Firebase မချိတ်ရသေးပါ။');
+      btn.disabled = false;
+      btn.textContent = '🗑 Delete';
+      return;
+    }
+    const ok = await window.deleteTicketFromFirestore(id);
+    if(ok) {
+      const row = btn.closest('tr');
+      row.style.opacity = '0';
+      row.style.transition = 'opacity 0.3s';
+      setTimeout(() => {
+        row.remove();
+        // update count
+        const tbody = document.getElementById('histTbody');
+        const remaining = tbody.querySelectorAll('tr').length;
+        document.getElementById('histCount').textContent =
+          remaining + ' ticket' + (remaining !== 1 ? 's' : '') + ' saved';
+        if(remaining === 0) {
+          document.getElementById('histTableWrap').style.display = 'none';
+          document.getElementById('histEmpty').style.display = 'block';
+        }
+      }, 300);
+    } else {
+      alert('ဖျက်မရပါ။ ထပ်ကြိုးစားပါ။');
+      btn.disabled = false;
+      btn.textContent = '🗑 Delete';
+    }
+  }
+
+</script>
+
+<!-- ═══════════════ HISTORY MODAL ═══════════════ -->
+<div class="hist-overlay" id="histOverlay" onclick="closeHistoryOutside(event)">
+  <div class="hist-modal" id="histModal">
+    <div class="hist-header">
+      <div class="hist-header-title">
+        <svg viewBox="0 0 24 24" style="width:18px;height:18px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        Ticket History
+      </div>
+      <button class="hist-close-btn" onclick="closeHistory()">✕</button>
+    </div>
+    <div class="hist-body">
+      <div class="hist-loading" id="histLoading">⏳ Loading tickets...</div>
+      <div class="hist-empty" id="histEmpty" style="display:none">No tickets saved yet.</div>
+      <div class="hist-table-wrap" id="histTableWrap" style="display:none">
+        <table class="hist-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Ref No</th>
+              <th>Ref From</th>
+              <th>Saved Date</th>
+              <th>Customer Name</th>
+              <th>Phone</th>
+              <th>Travel Date</th>
+              <th>Total Amount</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody id="histTbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div class="hist-footer" id="histCount">—</div>
+  </div>
+</div>
+
+</body>
+</html>
